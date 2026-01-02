@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quran Video Generator</title>
+<style>
+body{margin:0;background:black;color:white;text-align:center;font-family:serif}
+canvas{width:640px;height:360px;margin:20px auto;display:block;border-radius:10px}
+button{padding:12px 20px;font-size:16px;cursor:pointer}
+#log{font-size:13px;opacity:.8}
+</style>
+</head>
+<body>
+
+<h2>Quran Canvas Video Generator</h2>
+<canvas id="c" width="1280" height="720"></canvas>
+<button id="btn">Generate Video</button>
+<div id="log"></div>
+
+<audio id="audio" src="assets/audio/audio.wav" preload="auto"></audio>
+
+<script>
+const log = m => document.getElementById("log").innerHTML += m + "<br>";
+
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+const W = c.width, H = c.height;
+
+const AR = "إِنَّ مَعَ الْعُسْرِ يُسْرًا";
+const UR = "بے شک ہر مشکل کے ساتھ آسانی ہے";
+
+function draw(t){
+  ctx.fillStyle="#00111f";
+  ctx.fillRect(0,0,W,H);
+
+  for(let y=0;y<H;y+=4){
+    let w=Math.sin(y*0.02+t*0.002)*12;
+    ctx.fillStyle="rgba(30,144,255,0.4)";
+    ctx.fillRect(w,y,W,3);
+  }
+
+  ctx.fillStyle="rgba(0,0,0,0.35)";
+  ctx.fillRect(0,0,W,H);
+
+  ctx.textAlign="center";
+  ctx.fillStyle="white";
+  ctx.shadowColor="black";
+  ctx.shadowBlur=8;
+
+  ctx.font="64px serif";
+  ctx.fillText(AR,W/2,H/2-20);
+  ctx.font="32px serif";
+  ctx.fillText(UR,W/2,H/2+40);
+
+  ctx.shadowBlur=0;
+}
+
+let last=0;
+function loop(t){
+  if(t-last>16){ draw(t); last=t; }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+document.getElementById("btn").onclick = async ()=>{
+  log("Starting recording...");
+  const audio=document.getElementById("audio");
+  const ac=new AudioContext();
+  await ac.resume();
+
+  const src=ac.createMediaElementSource(audio);
+  const dest=ac.createMediaStreamDestination();
+  src.connect(dest);
+  src.connect(ac.destination);
+
+  const stream=new MediaStream([
+    ...c.captureStream(60).getVideoTracks(),
+    ...dest.stream.getAudioTracks()
+  ]);
+
+  let rec;
+  try{ rec=new MediaRecorder(stream,{mimeType:"video/webm"}); }
+  catch(e){ alert("MediaRecorder not supported"); return; }
+
+  const chunks=[];
+  rec.ondataavailable=e=>chunks.push(e.data);
+  rec.onstop=()=>{
+    const blob=new Blob(chunks,{type:"video/webm"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="quran_video.webm";
+    a.click();
+    log("Video downloaded");
+  };
+
+  rec.start();
+  audio.play();
+  audio.onended=()=>rec.stop();
+};
+</script>
+
+</body>
+</html>
